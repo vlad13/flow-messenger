@@ -1,0 +1,86 @@
+services:
+  api-gateway:
+    image: nginx:alpine
+    ports:
+      - "1300:80"
+    volumes:
+      - ./api-gateway/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - chat-service
+      - call-service
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      # вот эти переменные {AUTH_DB_PASSWORD} и т.п. автоматически будут прочитаны из .env файла 
+      DATABASE_URL: postgres://auth_user:${AUTH_DB_PASSWORD}@postgres:5432/auth_db?sslmode=disable
+    # а вот это подключение .env файла нужно чтобы переменные из файла попали в переменные окружения, и уже в коде
+    # их можно прочитать value := os.Getenv(key)  
+    env_file:
+      - .env
+    expose:
+      - ${AUTH_PORT}
+    # depends_on по умолчанию гарантирует порядок запуска контейнеров, но не гарантирует готовность PostgreSQL принимать подключения
+    # failed to connect to `user=auth_user database=auth_db`: 172.19.0.2:5432 (postgres): dial error: dial tcp 172.19.0.2:5432: connect: connection refused
+    #depends_on:
+    #  - postgres
+    # решение:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  chat-service:
+    build: ./chat-service
+    environment:
+      DATABASE_URL: postgres://chat_user:${CHAT_DB_PASSWORD}@postgres:5432/chat_db?sslmode=disable
+    env_file:
+      - .env
+    expose:
+      - ${CHAT_PORT}
+    depends_on: # ниже используется long syntax, бывает еще short syntax 
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    #short syntax:
+    # depends_on: 
+    #  - postgres
+    #  - auth-service
+
+  call-service:
+    build: ./call-service
+    environment:
+      DATABASE_URL: postgres://call_user:${CALL_DB_PASSWORD}@postgres:5432/call_db?sslmode=disable
+    env_file:
+      - .env
+    expose:
+      - ${CALL_PORT}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
+      CALL_DB_PASSWORD: ${CALL_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:

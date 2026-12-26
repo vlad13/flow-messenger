@@ -1,0 +1,26 @@
+SITE_URL=http://127.0.0.1:1300
+
+# также порты прописаны в настройках nginx.conf
+AUTH_PORT=1301
+CHAT_PORT=1302
+CALL_PORT=1303
+
+POSTGRES_PASSWORD=123456
+
+AUTH_DB_PASSWORD=123456
+CHAT_DB_PASSWORD=123456
+CALL_DB_PASSWORD=123456
+
+# директории внутри запущенного докера
+JWT_PRIVATE_KEY_PATH=/app/keys/private.pem
+JWT_PUBLIC_KEY_PATH=./keys/public.pem
+JWT_ISSUER=flow-auth-service
+JWT_ACCESS_TOKEN_TTL=10m
+JWT_REFRESH_TOKEN_TTL=720h
+
+JWKS_URL=http://auth-service:1301/.well-known/jwks.json
+JWT_ISSUER=flow-messenger
+
+# service Resend - fill in with the correct API_KEY 
+RESEND_API_KEY=
+EMAIL_FROM=onboarding@resend.dev
